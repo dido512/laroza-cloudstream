@@ -236,6 +236,25 @@ class Yala5LiveProvider : MainAPI() {
                                 .getOrNull()?.let { streams.add(it) }
                         }
                 }
+                // Keep collecting every supported server, even after one plays.
+                val discovered = mutableListOf<String>()
+                discovered.addAll(document.select("iframe#playerframe[src], .posts-body iframe[src], .post-body iframe[src], .aplr-player-content iframe[src], iframe.cf[src]")
+                    .map { it.absUrl("src") })
+                discovered.addAll(document.select(".aplr-menu a[href]")
+                    .map { it.absUrl("href") })
+                // Alostora-style pages switch servers with changePlayer buttons.
+                discovered.addAll(document.select("button[onclick]").mapNotNull {
+                    Regex("""['"](https?://[^'"]+)['"]""").find(it.attr("onclick"))?.groupValues?.get(1)
+                })
+                // Thin wrapper hosts hold a single content iframe among ad frames.
+                if (host == "sportsonlinee.click" || host.endsWith(".sportsonlinee.click")) {
+                    discovered.addAll(document.select("iframe[src]").map { it.absUrl("src") })
+                }
+                for (page in discovered) {
+                    if (!allowedPage(page)) continue
+                    val cover = yallaCoverStream(page)
+                    if (cover != null) streams.add(cover) else nextPages.add(page)
+                }
                 // traitaunt's CDN answers the playlist only for the site-root referer.
                 val streamReferer = if (host == "traitaunt.net") "https://traitaunt.net/" else response.url
                 var found = false
@@ -284,25 +303,6 @@ class Yala5LiveProvider : MainAPI() {
                             break
                         }
                     }
-                }
-                // Keep collecting every supported server, even after one plays.
-                val discovered = mutableListOf<String>()
-                discovered.addAll(document.select("iframe#playerframe[src], .posts-body iframe[src], .post-body iframe[src], .aplr-player-content iframe[src], iframe.cf[src]")
-                    .map { it.absUrl("src") })
-                discovered.addAll(document.select(".aplr-menu a[href]")
-                    .map { it.absUrl("href") })
-                // Alostora-style pages switch servers with changePlayer buttons.
-                discovered.addAll(document.select("button[onclick]").mapNotNull {
-                    Regex("""['"](https?://[^'"]+)['"]""").find(it.attr("onclick"))?.groupValues?.get(1)
-                })
-                // Thin wrapper hosts hold a single content iframe among ad frames.
-                if (host == "sportsonlinee.click" || host.endsWith(".sportsonlinee.click")) {
-                    discovered.addAll(document.select("iframe[src]").map { it.absUrl("src") })
-                }
-                for (page in discovered) {
-                    if (!allowedPage(page)) continue
-                    val cover = yallaCoverStream(page)
-                    if (cover != null) streams.add(cover) else nextPages.add(page)
                 }
                 // Prefer the site's own default player first, then the public
                 // normal player path over the secondary Alba fallback, but never
