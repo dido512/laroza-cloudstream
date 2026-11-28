@@ -69,8 +69,7 @@ class Yala5LiveProvider : MainAPI() {
         val link = selectFirst("a.alba-device-match-link") ?: return null
         val mobile = link.absUrl("data-mobile-url").ifBlank { link.attr("data-mobile-url") }.trim()
         val desktop = link.absUrl("data-desktop-url").ifBlank { link.attr("data-desktop-url") }.trim()
-        val target = listOf(mobile, desktop).firstOrNull { isBlogPage(it) }
-            ?: listOf(mobile, desktop).firstOrNull { isShortLink(it) }
+        val target = listOf(mobile, desktop).firstOrNull { allowedPage(it) || isShortLink(it) }
             ?: return null
         val teams = select(".team-name").map { it.text().trim() }
         val title = teams.joinToString(" × ").ifBlank { link.attr("title").trim() }
